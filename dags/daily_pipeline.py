@@ -50,6 +50,18 @@ def daily_pipeline():
 
         stocks(ds=ds)
 
+    @task(task_id="1_Bitcoin_API_to_S3")
+    def run_bitcoin(ds=None):
+        from include.ingestions.bitcoin import daily_bitcoin
+
+        daily_bitcoin(ds=ds)
+
+    @task(task_id="1_Gold_API_to_S3")
+    def run_gold(ds=None):
+        from include.ingestions.gold import daily_gold
+
+        daily_gold(ds=ds)
+
     # --- STEP 2. PYSPARK TRANSFORMATION (RENAMED, CASTED, DEDUPLICATE) ---
     pyspark_transform = GlueJobOperator(
         task_id="2_Medallion_bronze_silver",
@@ -118,8 +130,10 @@ def daily_pipeline():
     # --- STEP 6. WORKFLOWS ---
     ingest_forex = run_forex()
     ingest_stocks = run_stocks()
+    ingest_bitcoin = run_bitcoin()
+    ingest_gold = run_gold()
 
-    [ingest_forex, ingest_stocks] >> pyspark_transform
+    [ingest_forex, ingest_stocks, ingest_bitcoin, ingest_gold] >> pyspark_transform
 
     pyspark_transform >> check_forex >> load_forex
     pyspark_transform >> check_assets >> load_assets
