@@ -219,7 +219,9 @@ Slack sends task-failure details and a log link. The callback does not set a req
 
 ## Inspecting results
 
-After resolving the integration gaps and loading enough history, inspect all six correlation columns in Redshift:
+Use the schema written by the dbt run you want to inspect. The examples below use the default Airflow output, `analytics_pyspark_redshift_marts`. A manual profile with `schema: analytics` writes to `analytics_marts` instead; replace the schema in each query accordingly. Manual dbt does not inherit the Cosmos schema setting.
+
+The following query returns the **10 latest dates with a non-null S&P 500–KLCI correlation**, together with the other five correlation columns. These dates can be historical; this is not a check that the latest 10 calendar days have complete data. Filtering one column also does not guarantee that all six values are non-null.
 
 ```sql
 SELECT
@@ -236,7 +238,33 @@ ORDER BY price_date DESC
 LIMIT 10;
 ```
 
-Replace the schema if your target prefix differs. Each row represents a rolling window of shared return observations. The report includes calendar dates through its last build date, even when prices are absent. Check source coverage and all six values before drawing conclusions; an Airflow success state or a report row alone does not establish analytical completeness.
+The current model requires non-null returns for all four assets on the same date before including that date in any of the six correlation windows. It produces results after 30 shared observations. If one asset has no return on a date, that date has no correlation row, even for pairs that do not include the missing asset. A pair with zero return variance can also have a null correlation.
+
+To inspect the **10 latest calendar dates**, including missing results, use:
+
+```sql
+SELECT *
+FROM analytics_pyspark_redshift_marts.fct_assets_rpt
+ORDER BY price_date DESC
+LIMIT 10;
+```
+
+The report starts from a calendar and left-joins the analytical data. Dates before source history, market closures and ingestion gaps can therefore appear with null values. An empty result from the filtered query means no row meets that filter in the selected table; it does not distinguish a stale schema, missing inputs or insufficient shared return history.
+
+Check the latest price date for each asset and the latest date with a non-null correlation to distinguish historical results from current coverage:
+
+```sql
+SELECT ticker_symbol, MAX(price_date) AS last_price_date
+FROM analytics_pyspark_redshift_marts.fct_assets
+GROUP BY ticker_symbol
+ORDER BY ticker_symbol;
+
+SELECT MAX(price_date) AS last_correlation_date
+FROM analytics_pyspark_redshift_marts.fct_asset_correlation
+WHERE corr_sp500_klse_30d IS NOT NULL;
+```
+
+Check source coverage and all six values before drawing conclusions; an Airflow success state or a report row alone does not establish analytical completeness.
 
 ## Limitations
 

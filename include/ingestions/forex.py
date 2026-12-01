@@ -28,6 +28,9 @@ def daily_forex(ds: str | None = None):
     response.raise_for_status()
     data = response.json()
 
+    if not data:
+        raise ValueError(f"No USD/MYR rates returned for {ds}; no empty file was written")
+
     ndjson = "\n".join([json.dumps(row) for row in data])
     dt = datetime.strptime(ds, "%Y-%m-%d").replace(tzinfo=UTC)
     year, month, day = dt.strftime("%Y"), dt.strftime("%m"), dt.strftime("%d")

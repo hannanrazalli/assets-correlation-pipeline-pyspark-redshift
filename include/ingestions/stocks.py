@@ -25,12 +25,14 @@ def stocks(ds: str | None = None):
 
     df = yf.download(tickers=["^GSPC", "^KLSE"], start=start, end=end, interval="1d")
 
-    if df is None:
-        print(f"[EMPTY] Market closed on {ds}. Skipping...")
+    if df is None or df.empty:
+        logger.warning(
+            "No stock rows returned for %s; market closure or provider issue", ds
+        )
         return
 
     s3_hook = S3Hook(aws_conn_id="aws_default")
-    df_close = df["Close"].reset_index()
+    df_close = df["Close"].rename_axis("Date").reset_index()
     df_close = df_close.rename(
         columns={
             "^GSPC": "GSPC",

@@ -17,6 +17,10 @@ clean-targets:
   - "target"
   - "dbt_packages"
 
+seeds:
+  asset_correlation_redshift:
+    +schema: marts
+
 models:
   asset_correlation_redshift:
     marts:

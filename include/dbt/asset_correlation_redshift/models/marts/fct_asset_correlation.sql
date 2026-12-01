@@ -5,15 +5,15 @@ with fct_daily_returns as (
 returns_pivoted as (
     select
         price_date,
-        max(case when ticker_symbol = '^GSPC' then daily_returns_pct end) as sp500_return,
-        max(case when ticker_symbol = '^KLSE' then daily_returns_pct end) as klci_return,
+        max(case when ticker_symbol = 'GSPC' then daily_returns_pct end) as sp500_return,
+        max(case when ticker_symbol = 'KLSE' then daily_returns_pct end) as klci_return,
         max(case when ticker_symbol = 'BTC_USD' then daily_returns_pct end) as btc_return,
         max(case when ticker_symbol = 'GLD' then daily_returns_pct end) as gold_return,
         row_number() over(order by price_date) as day_number
     from fct_daily_returns
     group by price_date
-    having max(case when ticker_symbol = '^GSPC' then daily_returns_pct end) is not null
-       and max(case when ticker_symbol = '^KLSE' then daily_returns_pct end) is not null
+    having max(case when ticker_symbol = 'GSPC' then daily_returns_pct end) is not null
+       and max(case when ticker_symbol = 'KLSE' then daily_returns_pct end) is not null
        and max(case when ticker_symbol = 'BTC_USD' then daily_returns_pct end) is not null
        and max(case when ticker_symbol = 'GLD' then daily_returns_pct end) is not null
 ),

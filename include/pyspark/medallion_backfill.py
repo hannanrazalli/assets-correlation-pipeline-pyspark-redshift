@@ -11,7 +11,7 @@ from pyspark.sql import types as T
 from pyspark.sql.utils import AnalysisException
 from pyspark.sql.window import Window
 
-args = getResolvedOptions(sys.argv, ["JOB_NAME"])
+args = getResolvedOptions(sys.argv, ["JOB_NAME", "bucket_name"])
 
 job_name = args["JOB_NAME"]
 
@@ -80,17 +80,29 @@ def process_forex(df_raw_fx):
     return df_int_fx
 
 
+def asset_date(df):
+    # Older Parquet files may store the pandas date index as "index".
+    for name in ("Date", "date", "index"):
+        if name in df.columns:
+            if not isinstance(
+                df.schema[name].dataType, (T.DateType, T.TimestampType, T.StringType)
+            ):
+                raise ValueError(f"Asset date column {name!r} must contain dates, not a numeric index")
+            return F.to_date(F.col(name))
+    raise ValueError(f"Missing asset date column; expected Date, date or index, found {df.columns}")
+
+
 def process_assets(df_raw_stocks, df_raw_btc, df_raw_gold):
     df_assets = []
 
     if df_raw_stocks is not None:
         df_stg_gspc = df_raw_stocks.select(
-            F.to_date("Date").alias("price_date"),
+            asset_date(df_raw_stocks).alias("price_date"),
             F.lit("GSPC").cast(T.StringType()).alias("ticker_symbol"),
             F.col("GSPC").cast(T.DecimalType(18, 6)).alias("close_price"),
         )
         df_stg_klse = df_raw_stocks.select(
-            F.to_date("Date").alias("price_date"),
+            asset_date(df_raw_stocks).alias("price_date"),
             F.lit("KLSE").cast(T.StringType()).alias("ticker_symbol"),
             F.col("KLSE").cast(T.DecimalType(18, 6)).alias("close_price"),
         )
@@ -99,7 +111,7 @@ def process_assets(df_raw_stocks, df_raw_btc, df_raw_gold):
 
     if df_raw_btc is not None:
         df_stg_bitcoin = df_raw_btc.select(
-            F.to_date("Date").alias("price_date"),
+            asset_date(df_raw_btc).alias("price_date"),
             F.lit("BTC_USD").cast(T.StringType()).alias("ticker_symbol"),
             F.col("BTC_USD").cast(T.DecimalType(18, 6)).alias("close_price"),
         )
@@ -108,7 +120,7 @@ def process_assets(df_raw_stocks, df_raw_btc, df_raw_gold):
 
     if df_raw_gold is not None:
         df_stg_gold = df_raw_gold.select(
-            F.to_date("Date").alias("price_date"),
+            asset_date(df_raw_gold).alias("price_date"),
             F.lit("GLD").cast(T.StringType()).alias("ticker_symbol"),
             F.col("GLD").cast(T.DecimalType(18, 6)).alias("close_price"),
         )
@@ -153,7 +165,7 @@ def process_assets(df_raw_stocks, df_raw_btc, df_raw_gold):
     return df_int_assets
 
 
-BUCKET = "assets-correlation-pyspark-212105053682-ap-southeast-1-an"
+BUCKET = args["bucket_name"]
 
 fx_raw_path = f"s3://{BUCKET}/raw/forex/"
 stocks_raw_path = f"s3://{BUCKET}/raw/stocks"

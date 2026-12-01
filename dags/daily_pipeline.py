@@ -25,6 +25,7 @@ default_args = {
 }
 
 BUCKET = os.getenv("BUCKET_NAME")
+SOURCE_SCHEMA = os.getenv("REDSHIFT_SOURCE_SCHEMA", "int_assets_correlation")
 
 
 @dag(
@@ -34,6 +35,7 @@ BUCKET = os.getenv("BUCKET_NAME")
     start_date=datetime(2026, 11, 14),
     catchup=False,
     max_active_runs=1,
+    tags=["assets", "pyspark", "redshift"],
 )
 def daily_pipeline():
 
@@ -65,8 +67,8 @@ def daily_pipeline():
     # --- STEP 2. PYSPARK TRANSFORMATION (RENAMED, CASTED, DEDUPLICATE) ---
     pyspark_transform = GlueJobOperator(
         task_id="2_Medallion_bronze_silver",
-        job_name="Glue",
-        script_args={"--ds": "{{ ds }}"},
+        job_name=os.getenv("GLUE_JOB_NAME", "Glue"),
+        script_args={"--ds": "{{ ds }}", "--bucket_name": BUCKET},
         wait_for_completion=True,
     )
 
@@ -93,11 +95,12 @@ def daily_pipeline():
         "year={{ logical_date.strftime('%Y') }}/"
         "month={{ logical_date.strftime('%m') }}/"
         "day={{ logical_date.strftime('%d') }}/",
-        schema="int_assets_correlation",
+        schema=SOURCE_SCHEMA,
         table="int_forex",
         copy_options=["FORMAT AS PARQUET"],
         redshift_conn_id="redshift_default",
-        method="APPEND",
+        method="UPSERT",
+        upsert_keys=["forex_key"],
     )
 
     load_assets = S3ToRedshiftOperator(
@@ -107,11 +110,12 @@ def daily_pipeline():
         "year={{ logical_date.strftime('%Y') }}/"
         "month={{ logical_date.strftime('%m') }}/"
         "day={{ logical_date.strftime('%d') }}/",
-        schema="int_assets_correlation",
+        schema=SOURCE_SCHEMA,
         table="int_assets",
         copy_options=["FORMAT AS PARQUET"],
         redshift_conn_id="redshift_default",
-        method="APPEND",
+        method="UPSERT",
+        upsert_keys=["assets_key"],
     )
 
     # --- STEP 5. DBT TRANSFORMATION (MARTS) ---
