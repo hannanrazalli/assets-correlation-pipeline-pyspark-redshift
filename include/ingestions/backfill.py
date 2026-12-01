@@ -31,11 +31,11 @@ def daily_gold(ds: str | None = None):
 
     df = yf.download(tickers=["GLD"], start=start_date, end=end_date, interval="1d")
 
-    if df is None:
+    if df is None or df.empty:
         print(f"[EMPTY] Market closed on {ds}. Skipping...")
         return
 
-    df_close = df["Close"].reset_index()
+    df_close = df["Close"].rename_axis("Date").reset_index()
 
     s3_session = boto3.Session()
     s3_bucket = os.getenv("BUCKET_NAME")

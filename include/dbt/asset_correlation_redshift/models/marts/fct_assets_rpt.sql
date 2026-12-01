@@ -7,13 +7,13 @@ dim_dates as (select * from {{ ref('dim_dates') }}),
 price_pivoted as (
     select
         price_date,
-        max(case when ticker_symbol = '^GSPC' then close_price_myr end) as sp500_close,
-        max(case when ticker_symbol = '^KLSE' then close_price_myr end) as klci_close,
+        max(case when ticker_symbol = 'GSPC' then close_price_myr end) as sp500_close,
+        max(case when ticker_symbol = 'KLSE' then close_price_myr end) as klci_close,
         max(case when ticker_symbol = 'BTC_USD' then close_price_myr end) as btc_close,
         max(case when ticker_symbol = 'GLD' then close_price_myr end) as gld_close,
 
-        max(case when ticker_symbol = '^GSPC' then daily_returns_pct end) as sp500_return,
-        max(case when ticker_symbol = '^KLSE' then daily_returns_pct end) as klci_return,
+        max(case when ticker_symbol = 'GSPC' then daily_returns_pct end) as sp500_return,
+        max(case when ticker_symbol = 'KLSE' then daily_returns_pct end) as klci_return,
         max(case when ticker_symbol = 'BTC_USD' then daily_returns_pct end) as btc_return,
         max(case when ticker_symbol = 'GLD' then daily_returns_pct end) as gold_return
     from {{ ref('fct_daily_returns') }}

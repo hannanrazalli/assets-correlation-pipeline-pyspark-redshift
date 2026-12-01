@@ -25,11 +25,17 @@ def daily_bitcoin(ds: str | None = None):
 
     df = yf.download(tickers=["BTC-USD"], start=start_date, end=end_date, interval="1d")
 
-    if df is None:
-        print(f"[EMPTY] Market closed on {ds}. Skipping...")
-        return
+    if df is None or df.empty:
+        raise ValueError(
+            f"No Bitcoin rows returned for {ds}; check the provider response"
+        )
 
-    df_close = df["Close"].reset_index().rename(columns={"BTC-USD": "BTC_USD"})
+    df_close = (
+        df["Close"]
+        .reset_index()
+        .rename_axis("Date")
+        .rename(columns={"BTC-USD": "BTC_USD"})
+    )
 
     s3_hook = S3Hook(aws_conn_id="aws_default")
     s3_session = s3_hook.get_session()

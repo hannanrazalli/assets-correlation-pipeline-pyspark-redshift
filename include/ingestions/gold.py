@@ -25,11 +25,13 @@ def daily_gold(ds: str | None = None):
 
     df = yf.download(tickers=["GLD"], start=start_date, end=end_date, interval="1d")
 
-    if df is None:
-        print(f"[EMPTY] Market closed on {ds}. Skipping...")
+    if df is None or df.empty:
+        logger.warning(
+            "No gold rows returned for %s; market closure or provider issue", ds
+        )
         return
 
-    df_close = df["Close"].reset_index()
+    df_close = df["Close"].rename_axis("Date").reset_index()
 
     s3_hook = S3Hook(aws_conn_id="aws_default")
     s3_session = s3_hook.get_session()
